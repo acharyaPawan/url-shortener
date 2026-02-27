@@ -1,32 +1,39 @@
 import { Hono } from 'hono'
+import { z } from 'zod'
 import { jsonError } from '../lib/http-errors.js'
+import { createSlidingWindowRateLimiter } from '../lib/sliding-window-rate-limiter.js'
 
 export const urlRoutes = new Hono()
+const createShortUrlRateLimiter = createSlidingWindowRateLimiter({
+  windowMs: 60_000,
+  max: 5,
+})
 
-urlRoutes.post('/', async (c) => {
-  // TODO: Add request body validation for URL input.
-  // TODO: Plug in rate-limiter middleware/service.
+const createShortUrlBodySchema = z
+  .object({
+    url: z.url().min(1),
+  })
+  .strict()
+
+urlRoutes.post('/shorten', createShortUrlRateLimiter, async (c) => {
   // TODO: Generate alias and persist URL in DB.
-  const body = await c.req.json().catch(() => ({}))
-  const shouldStubRateLimit = body?.simulateRateLimit === true
+  const rawBody = await c.req.json().catch(() => null)
+  const bodyResult = createShortUrlBodySchema.safeParse(rawBody)
 
-  if (shouldStubRateLimit) {
-    c.header('Retry-After', '34')
+  if (!bodyResult.success) {
     return c.json(
-      {
-        error: 'RATE_LIMIT_EXCEEDED',
-        message: 'Too many URL shortening requests.',
-        retryAfterSeconds: 34,
-      },
-      429,
+      jsonError('INVALID_URL', 'A valid URL is required.'),
+      400,
     )
   }
+
+  const { url } = bodyResult.data
 
   return c.json(
     {
       id: '123',
       alias: 'a1B2c3',
-      originalUrl: 'https://example.com/very/long/path',
+      originalUrl: url,
       shortUrl: `${new URL(c.req.url).origin}/a1B2c3`,
       createdAt: '2026-02-27T00:00:00.000Z',
     },

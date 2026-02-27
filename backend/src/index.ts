@@ -6,7 +6,8 @@ import { urlRoutes } from './routes/urls.js'
 
 const app = new Hono()
 app.route('/health', healthRoutes)
-app.route('/api/urls', urlRoutes)
+app.route('/urls', urlRoutes)
+
 app.route('/redirect', redirectRoutes)
 
 serve({
