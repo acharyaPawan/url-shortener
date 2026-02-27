@@ -3,7 +3,10 @@ import { validator } from 'hono/validator'
 import { z } from 'zod'
 import { jsonError } from '../lib/http-errors.js'
 import { createSlidingWindowRateLimiter } from '../lib/sliding-window-rate-limiter.js'
-import { findShortUrlByOriginalUrl } from '../repositories/short-url.repository.js'
+import {
+  countShortUrls,
+  listShortUrlsWithClicks,
+} from '../repositories/short-url.repository.js'
 import { to } from '../utils/to.js'
 import { shortenUrl } from '../services/urls.service.js'
 
@@ -30,6 +33,29 @@ const createShortUrlBodyValidator = validator('json', (value, c) => {
   }
 
   return bodyResult.data
+})
+
+const listShortUrlsQuerySchema = z
+  .object({
+    limit: z.coerce.number().int().min(1).max(100).optional(),
+    offset: z.coerce.number().int().min(0).optional(),
+  })
+  .strict()
+
+const listShortUrlsQueryValidator = validator('query', (value, c) => {
+  const parsed = listShortUrlsQuerySchema.safeParse(value)
+
+  if (!parsed.success) {
+    return c.json(
+      jsonError('INVALID_PAGINATION', 'Query params limit/offset are invalid.'),
+      400,
+    )
+  }
+
+  return {
+    limit: parsed.data.limit ?? 50,
+    offset: parsed.data.offset ?? 0,
+  }
 })
 
 urlRoutes.post(
@@ -61,24 +87,40 @@ urlRoutes.post(
   },
 )
 
-urlRoutes.get('/', (c) => {
-  // TODO: Add pagination validation and query parsing.
-  // TODO: Fetch URL list and aggregated click counts from DB.
+urlRoutes.get('/', listShortUrlsQueryValidator, async (c) => {
+  const { limit, offset } = c.req.valid('query')
+  const [listErr, rows] = await to(listShortUrlsWithClicks({ limit, offset }))
+
+  if (listErr) {
+    console.error('Failed to fetch short URLs', listErr)
+    return c.json(
+      jsonError('INTERNAL_SERVER_ERROR', 'Failed to fetch shortened URLs.'),
+      500,
+    )
+  }
+
+  const [countErr, total] = await to(countShortUrls())
+  if (countErr) {
+    console.error('Failed to count short URLs', countErr)
+    return c.json(
+      jsonError('INTERNAL_SERVER_ERROR', 'Failed to fetch shortened URLs.'),
+      500,
+    )
+  }
+
   return c.json({
-    items: [
-      {
-        id: '123',
-        alias: 'a1B2c3',
-        originalUrl: 'https://example.com/very/long/path',
-        shortUrl: `${new URL(c.req.url).origin}/a1B2c3`,
-        createdAt: '2026-02-27T00:00:00.000Z',
-        totalClicks: 12,
-      },
-    ],
+    items: rows.map((row) => ({
+      id: String(row.id),
+      alias: row.alias,
+      originalUrl: row.originalUrl,
+      shortUrl: `${new URL(c.req.url).origin}/redirect/${row.alias}`,
+      createdAt: row.createdAt.toISOString(),
+      totalClicks: row.totalClicks,
+    })),
     pagination: {
-      limit: 50,
-      offset: 0,
-      total: 1,
+      limit,
+      offset,
+      total,
     },
   })
 })

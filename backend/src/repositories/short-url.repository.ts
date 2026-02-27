@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
-import { eq } from 'drizzle-orm'
+import { desc, eq, sql } from 'drizzle-orm'
 import { db } from '../db/index.js'
-import { shortUrls } from '../db/schema.js'
+import { shortUrls, urlClicks } from '../db/schema.js'
 import { isUniqueViolation } from '../utils/postgres-code.js'
 import { generateAlias } from '../utils/shorten-url.js'
 const MAX_ALIAS_ATTEMPTS = 8
@@ -13,6 +13,10 @@ export type ShortUrlRecord = {
   alias: string
   originalUrl: string
   createdAt: Date
+}
+
+export type ShortUrlWithClicksRecord = ShortUrlRecord & {
+  totalClicks: number
 }
 
 export const findShortUrlByOriginalUrl = async (
@@ -66,4 +70,40 @@ export const createShortUrlWithRetry = async (
   throw new Error('Failed to generate a unique alias after multiple attempts.')
 }
 
+export const listShortUrlsWithClicks = async (params: {
+  limit: number
+  offset: number
+}): Promise<ShortUrlWithClicksRecord[]> => {
+  const { limit, offset } = params
+  const rows = await db
+    .select({
+      id: shortUrls.id,
+      alias: shortUrls.alias,
+      originalUrl: shortUrls.originalUrl,
+      createdAt: shortUrls.createdAt,
+      totalClicks: sql<number>`count(${urlClicks.id})::int`,
+    })
+    .from(shortUrls)
+    .leftJoin(urlClicks, eq(urlClicks.shortUrlId, shortUrls.id))
+    .groupBy(
+      shortUrls.id,
+      shortUrls.alias,
+      shortUrls.originalUrl,
+      shortUrls.createdAt,
+    )
+    .orderBy(desc(shortUrls.createdAt))
+    .limit(limit)
+    .offset(offset)
 
+  return rows
+}
+
+export const countShortUrls = async (): Promise<number> => {
+  const rows = await db
+    .select({
+      total: sql<number>`count(*)::int`,
+    })
+    .from(shortUrls)
+
+  return rows[0]?.total ?? 0
+}
