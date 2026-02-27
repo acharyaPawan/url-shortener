@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { desc, eq, sql } from 'drizzle-orm'
+import { and, desc, eq, gte, lt, sql } from 'drizzle-orm'
 import { db } from '../db/index.js'
 import { shortUrls, urlClicks } from '../db/schema.js'
 import { isUniqueViolation } from '../utils/postgres-code.js'
@@ -154,4 +154,27 @@ export const insertUrlClick = async (shortUrlId: number): Promise<void> => {
   await db.insert(urlClicks).values({
     shortUrlId,
   })
+}
+
+export const listUrlClickTimestampsInRange = async (params: {
+  shortUrlId: number
+  fromInclusive: Date
+  toExclusive: Date
+}): Promise<Date[]> => {
+  const { shortUrlId, fromInclusive, toExclusive } = params
+
+  const rows = await db
+    .select({
+      clickedAt: urlClicks.clickedAt,
+    })
+    .from(urlClicks)
+    .where(
+      and(
+        eq(urlClicks.shortUrlId, shortUrlId),
+        gte(urlClicks.clickedAt, fromInclusive),
+        lt(urlClicks.clickedAt, toExclusive),
+      ),
+    )
+
+  return rows.map((row) => row.clickedAt)
 }

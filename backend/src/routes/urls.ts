@@ -6,6 +6,7 @@ import { createSlidingWindowRateLimiter } from '../lib/sliding-window-rate-limit
 import {
   countShortUrls,
   findShortUrlByAlias,
+  listUrlClickTimestampsInRange,
   listShortUrlsWithClicks,
   insertUrlClick,
 } from '../repositories/short-url.repository.js'
@@ -78,6 +79,19 @@ const aliasParamValidator = validator('param', (value, c) => {
 
   return parsed.data
 })
+
+const ANALYTICS_DAYS = 7
+
+const startOfUtcDay = (date: Date): Date =>
+  new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()))
+
+const addUtcDays = (date: Date, days: number): Date => {
+  const next = new Date(date)
+  next.setUTCDate(next.getUTCDate() + days)
+  return next
+}
+
+const formatUtcDate = (date: Date): string => date.toISOString().slice(0, 10)
 
 urlRoutes.post(
   '/shorten',
@@ -177,27 +191,71 @@ urlRoutes.get('/:alias', aliasParamValidator, async (c) => {
   return c.redirect(row.originalUrl, 302)
 })
 
-urlRoutes.get('/:alias/analytics', (c) => {
-  // TODO: Validate alias and aggregate click events by day from DB.
-  const alias = c.req.param('alias')
+urlRoutes.get('/:alias/analytics', aliasParamValidator, async (c) => {
+  const { alias } = c.req.valid('param')
+  const [fetchErr, shortUrl] = await to(findShortUrlByAlias(alias))
+
+  if (fetchErr) {
+    console.error('Failed to resolve alias for analytics', fetchErr)
+    return c.json(
+      jsonError('INTERNAL_SERVER_ERROR', 'Failed to fetch analytics.'),
+      500,
+    )
+  }
+
+  if (!shortUrl) {
+    return c.json(
+      jsonError('ALIAS_NOT_FOUND', 'Short URL alias does not exist.'),
+      404,
+    )
+  }
+
+  const todayStartUtc = startOfUtcDay(new Date())
+  const fromUtc = addUtcDays(todayStartUtc, -(ANALYTICS_DAYS - 1))
+  const toExclusiveUtc = addUtcDays(todayStartUtc, 1)
+
+  const [clicksErr, clickTimestamps] = await to(
+    listUrlClickTimestampsInRange({
+      shortUrlId: shortUrl.id,
+      fromInclusive: fromUtc,
+      toExclusive: toExclusiveUtc,
+    }),
+  )
+
+  if (clicksErr) {
+    console.error('Failed to query click timestamps for analytics', clicksErr)
+    return c.json(
+      jsonError('INTERNAL_SERVER_ERROR', 'Failed to fetch analytics.'),
+      500,
+    )
+  }
+
+  const clickCountByDate = new Map<string, number>()
+  for (const clickedAt of clickTimestamps) {
+    const dateKey = formatUtcDate(clickedAt)
+    clickCountByDate.set(dateKey, (clickCountByDate.get(dateKey) ?? 0) + 1)
+  }
+
+  const series = Array.from({ length: ANALYTICS_DAYS }, (_, index) => {
+    const day = addUtcDays(fromUtc, index)
+    const dateKey = formatUtcDate(day)
+    return {
+      date: dateKey,
+      clicks: clickCountByDate.get(dateKey) ?? 0,
+    }
+  })
+
+  const totalClicks = series.reduce((sum, point) => sum + point.clicks, 0)
 
   return c.json({
     alias,
     range: {
-      days: 7,
-      from: '2026-02-21',
-      to: '2026-02-27',
+      days: ANALYTICS_DAYS,
+      from: formatUtcDate(fromUtc),
+      to: formatUtcDate(todayStartUtc),
       timezone: 'UTC',
     },
-    series: [
-      { date: '2026-02-21', clicks: 0 },
-      { date: '2026-02-22', clicks: 2 },
-      { date: '2026-02-23', clicks: 1 },
-      { date: '2026-02-24', clicks: 0 },
-      { date: '2026-02-25', clicks: 3 },
-      { date: '2026-02-26', clicks: 4 },
-      { date: '2026-02-27', clicks: 2 },
-    ],
-    totalClicks: 12,
+    series,
+    totalClicks,
   })
 })
