@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { validator } from 'hono/validator'
 import { z } from 'zod'
 import { jsonError } from '../lib/http-errors.js'
 import { createSlidingWindowRateLimiter } from '../lib/sliding-window-rate-limiter.js'
@@ -15,10 +16,8 @@ const createShortUrlBodySchema = z
   })
   .strict()
 
-urlRoutes.post('/shorten', createShortUrlRateLimiter, async (c) => {
-  // TODO: Generate alias and persist URL in DB.
-  const rawBody = await c.req.json().catch(() => null)
-  const bodyResult = createShortUrlBodySchema.safeParse(rawBody)
+const createShortUrlBodyValidator = validator('json', (value, c) => {
+  const bodyResult = createShortUrlBodySchema.safeParse(value)
 
   if (!bodyResult.success) {
     return c.json(
@@ -27,19 +26,29 @@ urlRoutes.post('/shorten', createShortUrlRateLimiter, async (c) => {
     )
   }
 
-  const { url } = bodyResult.data
-
-  return c.json(
-    {
-      id: '123',
-      alias: 'a1B2c3',
-      originalUrl: url,
-      shortUrl: `${new URL(c.req.url).origin}/a1B2c3`,
-      createdAt: '2026-02-27T00:00:00.000Z',
-    },
-    201,
-  )
+  return bodyResult.data
 })
+
+urlRoutes.post(
+  '/shorten',
+  createShortUrlRateLimiter,
+  createShortUrlBodyValidator,
+  async (c) => {
+    // TODO: Generate alias and persist URL in DB.
+    const { url } = c.req.valid('json')
+
+    return c.json(
+      {
+        id: '123',
+        alias: 'a1B2c3',
+        originalUrl: url,
+        shortUrl: `${new URL(c.req.url).origin}/a1B2c3`,
+        createdAt: '2026-02-27T00:00:00.000Z',
+      },
+      201,
+    )
+  },
+)
 
 urlRoutes.get('/', (c) => {
   // TODO: Add pagination validation and query parsing.
