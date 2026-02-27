@@ -5,7 +5,9 @@ import { jsonError } from '../lib/http-errors.js'
 import { createSlidingWindowRateLimiter } from '../lib/sliding-window-rate-limiter.js'
 import {
   countShortUrls,
+  findShortUrlByAlias,
   listShortUrlsWithClicks,
+  insertUrlClick,
 } from '../repositories/short-url.repository.js'
 import { to } from '../utils/to.js'
 import { shortenUrl } from '../services/urls.service.js'
@@ -58,6 +60,25 @@ const listShortUrlsQueryValidator = validator('query', (value, c) => {
   }
 })
 
+const aliasParamSchema = z
+  .object({
+    alias: z.string().regex(/^[A-Za-z0-9]{6}$/),
+  })
+  .strict()
+
+const aliasParamValidator = validator('param', (value, c) => {
+  const parsed = aliasParamSchema.safeParse(value)
+
+  if (!parsed.success) {
+    return c.json(
+      jsonError('ALIAS_NOT_FOUND', 'Short URL alias does not exist.'),
+      404,
+    )
+  }
+
+  return parsed.data
+})
+
 urlRoutes.post(
   '/shorten',
   createShortUrlRateLimiter,
@@ -79,7 +100,7 @@ urlRoutes.post(
         id: String(row.id),
         alias: row.alias,
         originalUrl: row.originalUrl,
-        shortUrl: `${new URL(c.req.url).origin}/redirect/${row.alias}`,
+        shortUrl: `${new URL(c.req.url).origin}/urls/${row.alias}`,
         createdAt: row.createdAt.toISOString(),
       },
       201,
@@ -113,7 +134,7 @@ urlRoutes.get('/', listShortUrlsQueryValidator, async (c) => {
       id: String(row.id),
       alias: row.alias,
       originalUrl: row.originalUrl,
-      shortUrl: `${new URL(c.req.url).origin}/redirect/${row.alias}`,
+      shortUrl: `${new URL(c.req.url).origin}/urls/${row.alias}`,
       createdAt: row.createdAt.toISOString(),
       totalClicks: row.totalClicks,
     })),
@@ -125,26 +146,35 @@ urlRoutes.get('/', listShortUrlsQueryValidator, async (c) => {
   })
 })
 
-urlRoutes.get('/:alias', (c) => {
-  // TODO: Validate alias shape and load URL detail from DB.
-  const alias = c.req.param('alias')
-  const validAlias = /^[A-Za-z0-9]{6}$/.test(alias)
+urlRoutes.get('/:alias', aliasParamValidator, async (c) => {
+  const { alias } = c.req.valid('param')
+  const [fetchErr, row] = await to(findShortUrlByAlias(alias))
 
-  if (!validAlias) {
+  if (fetchErr) {
+    console.error('Failed to fetch short URL by alias', fetchErr)
+    return c.json(
+      jsonError('INTERNAL_SERVER_ERROR', 'Failed to resolve short URL.'),
+      500,
+    )
+  }
+
+  if (!row) {
     return c.json(
       jsonError('ALIAS_NOT_FOUND', 'Short URL alias does not exist.'),
       404,
     )
   }
 
-  return c.json({
-    id: '123',
-    alias,
-    originalUrl: 'https://example.com/very/long/path',
-    shortUrl: `${new URL(c.req.url).origin}/${alias}`,
-    createdAt: '2026-02-27T00:00:00.000Z',
-    totalClicks: 12,
-  })
+  const [clickErr] = await to(insertUrlClick(row.id))
+  if (clickErr) {
+    console.error('Failed to track click for alias', clickErr)
+    return c.json(
+      jsonError('INTERNAL_SERVER_ERROR', 'Failed to track short URL click.'),
+      500,
+    )
+  }
+
+  return c.redirect(row.originalUrl, 302)
 })
 
 urlRoutes.get('/:alias/analytics', (c) => {

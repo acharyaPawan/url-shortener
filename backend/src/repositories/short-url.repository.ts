@@ -36,6 +36,48 @@ export const findShortUrlByOriginalUrl = async (
   return rows[0]
 }
 
+export const findShortUrlByAliasWithClicks = async (
+  alias: string,
+): Promise<ShortUrlWithClicksRecord | undefined> => {
+  const rows = await db
+    .select({
+      id: shortUrls.id,
+      alias: shortUrls.alias,
+      originalUrl: shortUrls.originalUrl,
+      createdAt: shortUrls.createdAt,
+      totalClicks: sql<number>`count(${urlClicks.id})::int`,
+    })
+    .from(shortUrls)
+    .leftJoin(urlClicks, eq(urlClicks.shortUrlId, shortUrls.id))
+    .where(eq(shortUrls.alias, alias))
+    .groupBy(
+      shortUrls.id,
+      shortUrls.alias,
+      shortUrls.originalUrl,
+      shortUrls.createdAt,
+    )
+    .limit(1)
+
+  return rows[0]
+}
+
+export const findShortUrlByAlias = async (
+  alias: string,
+): Promise<ShortUrlRecord | undefined> => {
+  const rows = await db
+    .select({
+      id: shortUrls.id,
+      alias: shortUrls.alias,
+      originalUrl: shortUrls.originalUrl,
+      createdAt: shortUrls.createdAt,
+    })
+    .from(shortUrls)
+    .where(eq(shortUrls.alias, alias))
+    .limit(1)
+
+  return rows[0]
+}
+
 export const insertShortUrl = async (payload: {
   alias: string
   originalUrl: string
@@ -106,4 +148,10 @@ export const countShortUrls = async (): Promise<number> => {
     .from(shortUrls)
 
   return rows[0]?.total ?? 0
+}
+
+export const insertUrlClick = async (shortUrlId: number): Promise<void> => {
+  await db.insert(urlClicks).values({
+    shortUrlId,
+  })
 }
