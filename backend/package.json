@@ -5,9 +5,11 @@
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
-    "db:push": "drizzle-kit push"
+    "db:push": "drizzle-kit push",
+    "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
+    "@url-shortener/contracts": "workspace:*",
     "@hono/node-server": "^1.19.9",
     "dotenv": "^17.3.1",
     "drizzle-orm": "^0.45.1",

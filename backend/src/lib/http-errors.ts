@@ -1,9 +1,9 @@
-export type ApiError = {
-  error: string
-  message: string
-}
+import type { ApiErrorResponse } from '@url-shortener/contracts'
 
-export const jsonError = (error: string, message: string): ApiError => ({
+export const jsonError = (
+  error: ApiErrorResponse['error'],
+  message: string,
+): ApiErrorResponse => ({
   error,
   message,
 })

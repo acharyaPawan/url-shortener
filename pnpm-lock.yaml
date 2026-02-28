@@ -13,6 +13,9 @@ importers:
       '@hono/node-server':
         specifier: ^1.19.9
         version: 1.19.9(hono@4.12.3)
+      '@url-shortener/contracts':
+        specifier: workspace:*
+        version: link:../packages/contracts
       dotenv:
         specifier: ^17.3.1
         version: 17.3.1
@@ -47,6 +50,9 @@ importers:
 
   frontend:
     dependencies:
+      '@url-shortener/contracts':
+        specifier: workspace:*
+        version: link:../packages/contracts
       react:
         specifier: ^19.2.0
         version: 19.2.4
@@ -93,6 +99,8 @@ importers:
       vite:
         specifier: ^7.3.1
         version: 7.3.1(@types/node@24.10.14)(tsx@4.21.0)
+
+  packages/contracts: {}
 
 packages:
 

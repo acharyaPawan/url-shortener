@@ -1,6 +1,13 @@
 import { Hono } from 'hono'
 import { validator } from 'hono/validator'
 import { z } from 'zod'
+import type {
+  CreateShortUrlRequest,
+  CreateShortUrlResponse,
+  ListShortUrlsQuery,
+  ListShortUrlsResponse,
+  UrlAnalyticsResponse,
+} from '@url-shortener/contracts'
 import { jsonError } from '../lib/http-errors.js'
 import { createSlidingWindowRateLimiter } from '../lib/sliding-window-rate-limiter.js'
 import {
@@ -19,7 +26,7 @@ const createShortUrlRateLimiter = createSlidingWindowRateLimiter({
   max: 5,
 })
 
-const createShortUrlBodySchema = z
+const createShortUrlBodySchema: z.ZodType<CreateShortUrlRequest> = z
   .object({
     url: z.string().url().min(1),
   })
@@ -38,7 +45,7 @@ const createShortUrlBodyValidator = validator('json', (value, c) => {
   return bodyResult.data
 })
 
-const listShortUrlsQuerySchema = z
+const listShortUrlsQuerySchema: z.ZodType<ListShortUrlsQuery> = z
   .object({
     limit: z.coerce.number().int().min(1).max(100).optional(),
     offset: z.coerce.number().int().min(0).optional(),
@@ -109,16 +116,15 @@ urlRoutes.post(
       )
     }
 
-    return c.json(
-      {
-        id: String(row.id),
-        alias: row.alias,
-        originalUrl: row.originalUrl,
-        shortUrl: `${new URL(c.req.url).origin}/urls/${row.alias}`,
-        createdAt: row.createdAt.toISOString(),
-      },
-      201,
-    )
+    const response: CreateShortUrlResponse = {
+      id: String(row.id),
+      alias: row.alias,
+      originalUrl: row.originalUrl,
+      shortUrl: `${new URL(c.req.url).origin}/urls/${row.alias}`,
+      createdAt: row.createdAt.toISOString(),
+    }
+
+    return c.json(response, 201)
   },
 )
 
@@ -143,7 +149,7 @@ urlRoutes.get('/', listShortUrlsQueryValidator, async (c) => {
     )
   }
 
-  return c.json({
+  const response: ListShortUrlsResponse = {
     items: rows.map((row) => ({
       id: String(row.id),
       alias: row.alias,
@@ -157,7 +163,9 @@ urlRoutes.get('/', listShortUrlsQueryValidator, async (c) => {
       offset,
       total,
     },
-  })
+  }
+
+  return c.json(response)
 })
 
 urlRoutes.get('/:alias', aliasParamValidator, async (c) => {
@@ -247,7 +255,7 @@ urlRoutes.get('/:alias/analytics', aliasParamValidator, async (c) => {
 
   const totalClicks = series.reduce((sum, point) => sum + point.clicks, 0)
 
-  return c.json({
+  const response: UrlAnalyticsResponse = {
     alias,
     range: {
       days: ANALYTICS_DAYS,
@@ -257,5 +265,7 @@ urlRoutes.get('/:alias/analytics', aliasParamValidator, async (c) => {
     },
     series,
     totalClicks,
-  })
+  }
+
+  return c.json(response)
 })
