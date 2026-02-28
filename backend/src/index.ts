@@ -3,6 +3,7 @@ import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { healthRoutes } from './routes/health.js'
 import { urlRoutes } from './routes/urls.js'
+import { logger } from 'hono/logger'
 
 const corsOrigins = (process.env.CORS_ORIGIN ?? 'http://localhost:5173')
   .split(',')
@@ -20,6 +21,8 @@ app.use(
     maxAge: 600,
   }),
 )
+
+app.use(logger())
 app.route('/health', healthRoutes)
 app.route('/urls', urlRoutes)
 

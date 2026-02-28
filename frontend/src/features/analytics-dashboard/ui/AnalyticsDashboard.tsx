@@ -73,7 +73,14 @@ export function AnalyticsDashboard() {
         <div className="order-1 min-h-0 min-w-0 overflow-hidden lg:order-2">
           <h3 className="mb-2 text-sm font-semibold">7-Day Click Trend</h3>
           {selectedItem ? (
-            <p className="mb-3 truncate text-sm text-muted-foreground">{selectedItem.shortUrl}</p>
+            <a
+              href={selectedItem.shortUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="mb-3 block truncate text-sm text-primary underline-offset-2 hover:underline"
+            >
+              {selectedItem.shortUrl}
+            </a>
           ) : (
             <p className="mb-3 text-sm text-muted-foreground">Select a shortened URL.</p>
           )}

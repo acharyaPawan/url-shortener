@@ -49,6 +49,7 @@ export function createSlidingWindowRateLimiter(
   }
 
 
+  // Remove the IPv4-mapped IPv6 prefix "::ffff:" from an IP address string, if present.
   const normalizeIp = (ip: string): string =>
     ip.startsWith('::ffff:') ? ip.slice(7) : ip
 
@@ -71,7 +72,9 @@ export function createSlidingWindowRateLimiter(
       return normalizeIp(cloudflareIp.trim())
     }
 
+    // If not behind proxy like nginx, this will be effective.
     const clientIp = getConnInfo(c).remote.address
+    console.debug(`Request comming from address ${clientIp}`)
     if (clientIp) {
       return clientIp;
     }
