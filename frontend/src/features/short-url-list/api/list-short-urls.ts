@@ -1,6 +1,18 @@
 import type { ListShortUrlsResponse } from '@url-shortener/contracts'
 import { requestJson } from '../../../shared/api/http-client.ts'
 
-export const listShortUrls = async (): Promise<ListShortUrlsResponse> => {
-  return requestJson<ListShortUrlsResponse>('/urls?limit=100&offset=0')
+type ListShortUrlsParams = {
+  limit: number
+  offset: number
+}
+
+export const listShortUrls = async (
+  params: ListShortUrlsParams,
+): Promise<ListShortUrlsResponse> => {
+  const search = new URLSearchParams({
+    limit: String(params.limit),
+    offset: String(params.offset),
+  })
+
+  return requestJson<ListShortUrlsResponse>(`/urls?${search.toString()}`)
 }

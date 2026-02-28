@@ -1,12 +1,48 @@
+import { useEffect, useRef } from 'react'
 import type { ListShortUrlsItem } from '@url-shortener/contracts'
 
 type ShortUrlListProps = {
   items: ListShortUrlsItem[]
   selectedAlias: string | null
   onSelect: (alias: string) => void
+  hasNextPage: boolean
+  isFetchingNextPage: boolean
+  onReachEnd: () => void
 }
 
-export function ShortUrlList({ items, selectedAlias, onSelect }: ShortUrlListProps) {
+export function ShortUrlList({
+  items,
+  selectedAlias,
+  onSelect,
+  hasNextPage,
+  isFetchingNextPage,
+  onReachEnd,
+}: ShortUrlListProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null)
+  const sentinelRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    const root = containerRef.current
+    const sentinel = sentinelRef.current
+    if (!root || !sentinel || !hasNextPage || isFetchingNextPage) return
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          onReachEnd()
+        }
+      },
+      {
+        root,
+        rootMargin: '120px 0px',
+        threshold: 0,
+      },
+    )
+
+    observer.observe(sentinel)
+    return () => observer.disconnect()
+  }, [hasNextPage, isFetchingNextPage, onReachEnd])
+
   if (items.length === 0) {
     return (
       <p className="rounded-md border border-border bg-secondary/40 px-3 py-3 text-sm text-muted-foreground">
@@ -16,7 +52,10 @@ export function ShortUrlList({ items, selectedAlias, onSelect }: ShortUrlListPro
   }
 
   return (
-    <div className="min-w-0 overflow-hidden space-y-2">
+    <div
+      ref={containerRef}
+      className="h-72 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden space-y-2 pr-1 lg:h-full"
+    >
       {items.map((item) => {
         const isSelected = selectedAlias === item.alias
         return (
@@ -36,6 +75,17 @@ export function ShortUrlList({ items, selectedAlias, onSelect }: ShortUrlListPro
           </button>
         )
       })}
+
+      {hasNextPage ? <div ref={sentinelRef} className="h-4 w-full" /> : null}
+      {isFetchingNextPage ? (
+        <div className="flex items-center gap-2 px-1 py-2 text-xs text-muted-foreground">
+          <span className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-border border-t-primary" />
+          <span>Loading more URLs...</span>
+        </div>
+      ) : null}
+      {!hasNextPage && items.length > 0 ? (
+        <p className="px-1 py-2 text-xs text-muted-foreground">You’ve reached the end.</p>
+      ) : null}
     </div>
   )
 }
