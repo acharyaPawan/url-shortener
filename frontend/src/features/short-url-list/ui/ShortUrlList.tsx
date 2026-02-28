@@ -16,7 +16,7 @@ export function ShortUrlList({ items, selectedAlias, onSelect }: ShortUrlListPro
   }
 
   return (
-    <div className="space-y-2">
+    <div className="min-w-0 space-y-2">
       {items.map((item) => {
         const isSelected = selectedAlias === item.alias
         return (
@@ -24,7 +24,7 @@ export function ShortUrlList({ items, selectedAlias, onSelect }: ShortUrlListPro
             key={item.alias}
             type="button"
             onClick={() => onSelect(item.alias)}
-            className={`w-full rounded-md border px-3 py-2 text-left text-sm transition ${
+            className={`block w-full min-w-0 rounded-md border px-3 py-2 text-left text-sm transition ${
               isSelected
                 ? 'border-primary bg-primary/10'
                 : 'border-border bg-background hover:bg-secondary/40'
