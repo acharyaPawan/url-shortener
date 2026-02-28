@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import type { ApiErrorResponse, CreateShortUrlResponse } from '@url-shortener/contracts'
 import { createShortUrl } from '../api/create-short-url.ts'
-import { HttpError } from '../../../shared/api/http-client.ts'
+import { HttpError, RequestTimeoutError } from '../../../shared/api/http-client.ts'
 import { to } from '../../../utils/to.ts'
 
 export type UrlCreatorError =
@@ -53,6 +53,20 @@ const toCreatorError = (error: unknown): UrlCreatorError => {
     return { type: 'api', message }
   }
 
+  if (error instanceof RequestTimeoutError) {
+    return {
+      type: 'api',
+      message: 'Request timed out. Please try again.',
+    }
+  }
+
+  if (error instanceof TypeError) {
+    return {
+      type: 'api',
+      message: 'Network error. Please check your connection and try again.',
+    }
+  }
+
   return {
     type: 'api',
     message: 'Unexpected error. Please try again.',
@@ -61,6 +75,7 @@ const toCreatorError = (error: unknown): UrlCreatorError => {
 
 export const useCreateShortUrl = () => {
   return useMutation<CreateShortUrlResponse, UrlCreatorError, string>({
+    networkMode: 'always',
     mutationFn: async (url) => {
       const [error, response] = await to(createShortUrl({ url }))
 
