@@ -1,0 +1,80 @@
+import { useEffect, useMemo, useState } from 'react'
+import { ShortUrlList } from '../../short-url-list/ui/ShortUrlList.tsx'
+import { useShortUrlList } from '../../short-url-list/model/use-short-url-list.ts'
+import { useShortUrlAnalytics } from '../../short-url-analytics/model/use-short-url-analytics.ts'
+import { ShortUrlAnalyticsChart } from '../../short-url-analytics/ui/ShortUrlAnalyticsChart.tsx'
+
+export function AnalyticsDashboard() {
+  const [selectedAlias, setSelectedAlias] = useState<string | null>(null)
+  const shortUrlListQuery = useShortUrlList()
+  const items = shortUrlListQuery.data?.items ?? []
+
+  useEffect(() => {
+    if (!selectedAlias && items.length > 0) {
+      setSelectedAlias(items[0].alias)
+    }
+  }, [items, selectedAlias])
+
+  const selectedItem = useMemo(
+    () => items.find((item) => item.alias === selectedAlias) ?? null,
+    [items, selectedAlias],
+  )
+
+  const analyticsQuery = useShortUrlAnalytics(selectedAlias)
+
+  return (
+    <section className="w-full rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-xl font-semibold tracking-tight">Analytics Dashboard</h2>
+        <button
+          type="button"
+          onClick={() => {
+            void analyticsQuery.refetch()
+          }}
+          disabled={!selectedAlias || analyticsQuery.isFetching}
+          className="rounded-md border border-border bg-background px-3 py-2 text-sm font-medium hover:bg-secondary/40 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {analyticsQuery.isFetching ? 'Refreshing...' : 'Refresh'}
+        </button>
+      </div>
+
+      <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)]">
+        <div>
+          <h3 className="mb-2 text-sm font-semibold">Shortened URLs</h3>
+          {shortUrlListQuery.isLoading ? (
+            <p className="text-sm text-muted-foreground">Loading URLs...</p>
+          ) : null}
+          {shortUrlListQuery.isError ? (
+            <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-500/40 dark:bg-red-500/15 dark:text-red-200">
+              Failed to load shortened URLs.
+            </p>
+          ) : null}
+          {!shortUrlListQuery.isLoading && !shortUrlListQuery.isError ? (
+            <ShortUrlList
+              items={items}
+              selectedAlias={selectedAlias}
+              onSelect={setSelectedAlias}
+            />
+          ) : null}
+        </div>
+
+        <div>
+          <h3 className="mb-2 text-sm font-semibold">7-Day Click Trend</h3>
+          {selectedItem ? (
+            <p className="mb-3 truncate text-sm text-muted-foreground">{selectedItem.shortUrl}</p>
+          ) : (
+            <p className="mb-3 text-sm text-muted-foreground">Select a shortened URL.</p>
+          )}
+
+          {analyticsQuery.isLoading ? <p className="text-sm text-muted-foreground">Loading chart...</p> : null}
+          {analyticsQuery.isError ? (
+            <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-500/40 dark:bg-red-500/15 dark:text-red-200">
+              Failed to load analytics.
+            </p>
+          ) : null}
+          {analyticsQuery.data ? <ShortUrlAnalyticsChart analytics={analyticsQuery.data} /> : null}
+        </div>
+      </div>
+    </section>
+  )
+}
