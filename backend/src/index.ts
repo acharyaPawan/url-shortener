@@ -24,7 +24,7 @@ app.use(
 
 app.use(logger())
 app.route('/health', healthRoutes)
-app.route('/urls', urlRoutes)
+app.route('/', urlRoutes)
 
 serve({
   fetch: app.fetch,

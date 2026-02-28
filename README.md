@@ -28,7 +28,7 @@ A full-stack monorepo implementing:
 ## What I Did?
 ### Backend
 - URL shortening endpoint returns a 6-char alias (`POST /urls/shorten`)
-- Redirect + click tracking (`GET /urls/:alias`)
+- Redirect + click tracking (`GET /:alias`)
 - Custom rate limiter (no limiter library):
   - limit: `5` shorten requests
   - window: `60s`
@@ -105,7 +105,7 @@ Success `201`
   "id": "1",
   "alias": "Ab12Cd",
   "originalUrl": "https://example.com/very/long/path",
-  "shortUrl": "http://localhost:3000/urls/Ab12Cd",
+  "shortUrl": "http://localhost:3000/Ab12Cd",
   "createdAt": "2026-02-28T10:30:00.000Z"
 }
 ```
@@ -128,7 +128,7 @@ Validation error `400`
 ```
 
 ### 3) Redirect + Track Click
-`GET /urls/:alias`
+`GET /:alias`
 
 - Success: `302` redirect to original URL
 - Tracks one click row with timestamp
@@ -160,7 +160,7 @@ Success `200`
       "id": "1",
       "alias": "Ab12Cd",
       "originalUrl": "https://example.com",
-      "shortUrl": "http://localhost:3000/urls/Ab12Cd",
+      "shortUrl": "http://localhost:3000/Ab12Cd",
       "createdAt": "2026-02-28T10:30:00.000Z",
       "totalClicks": 3
     }

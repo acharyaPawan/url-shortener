@@ -87,7 +87,7 @@ export const listShortUrlsHandler = async (c: any) => {
       id: String(row.id),
       alias: row.alias,
       originalUrl: row.originalUrl,
-      shortUrl: `${new URL(c.req.url).origin}/urls/${row.alias}`,
+      shortUrl: `${new URL(c.req.url).origin}/${row.alias}`,
       createdAt: row.createdAt.toISOString(),
       totalClicks: row.totalClicks,
     })),

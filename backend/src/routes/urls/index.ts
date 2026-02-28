@@ -26,6 +26,6 @@ urlRoutes.post(
   createShortUrlHandler,
 )
 
-urlRoutes.get('/', listShortUrlsQueryValidator, listShortUrlsHandler)
+urlRoutes.get('/urls', listShortUrlsQueryValidator, listShortUrlsHandler)
 urlRoutes.get('/:alias', aliasParamValidator, redirectShortUrlHandler)
-urlRoutes.get('/:alias/analytics', aliasParamValidator, getShortUrlAnalyticsHandler)
+urlRoutes.get('/urls/:alias/analytics', aliasParamValidator, getShortUrlAnalyticsHandler)

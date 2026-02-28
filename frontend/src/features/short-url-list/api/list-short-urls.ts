@@ -1,5 +1,5 @@
 import type { ListShortUrlsResponse } from '@url-shortener/contracts'
-import { requestJson } from '../../../shared/api/http-client.ts'
+import { HttpError, requestJson } from '../../../shared/api/http-client.ts'
 
 type ListShortUrlsParams = {
   limit: number
@@ -14,5 +14,13 @@ export const listShortUrls = async (
     offset: String(params.offset),
   })
 
-  return requestJson<ListShortUrlsResponse>(`/urls?${search.toString()}`)
+  try {
+    return await requestJson<ListShortUrlsResponse>(`/urls?${search.toString()}`)
+  } catch (error) {
+    if (!(error instanceof HttpError) || error.status !== 404) {
+      throw error
+    }
+
+    return requestJson<ListShortUrlsResponse>(`/urls?${search.toString()}`)
+  }
 }
