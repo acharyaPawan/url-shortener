@@ -53,12 +53,20 @@ A full-stack monorepo implementing:
 Implementation lives in:
 - `backend/src/lib/sliding-window-rate-limiter.ts`
 
-How it works:
+How it works:(Sliding Window Approach)
 1. For each IP, keep an in-memory timestamp list of successful requests.
 2. On each new request, remove timestamps older than `now - windowMs`.
 3. If remaining timestamps count is already `>= max`, reject with `429`.
 4. Compute retry time from the oldest timestamp still in window.
 5. Return rate limit headers (`Retry-After`, `X-RateLimit-Limit`, `X-RateLimit-Remaining`).
+
+
+Why I choosed Sliding Approach?
+I went with a sliding window because the requirement is pretty strict: only 5 shorten requests per minute per IP.
+
+A fixed window is easy to implement, but it has that annoying boundary issue. Someone can hit the limit at the end of one minute, then immediately send more at the start of the next minute, which creates a burst that feels unfair for this use case.
+
+Sliding window handles that better since it always checks the last 60 seconds, not a calendar minute boundary. I did consider token bucket too, but that’s more useful when you want to smooth traffic over time. Here, I just needed a clear hard cap, so sliding window felt like the right choice.
 
 Cleanup:
 - A periodic lazy cleanup removes stale IP entries from the in-memory map.
@@ -115,7 +123,7 @@ Validation error `400`
 ```json
 {
   "error": "INVALID_URL",
-  "message": "A valid URL is required."
+  "message": "Invalid request body. Provide a full URL in \"url\" (example: https://example.com/path). url: Invalid URL"
 }
 ```
 
@@ -129,7 +137,15 @@ Not found `404`
 ```json
 {
   "error": "ALIAS_NOT_FOUND",
-  "message": "Short URL alias does not exist."
+  "message": "Invalid alias format. Alias must be exactly 6 alphanumeric characters (example: Ab12Cd)."
+}
+```
+
+Pagination validation error `400` (for `GET /urls`)
+```json
+{
+  "error": "INVALID_PAGINATION",
+  "message": "Invalid pagination. \"limit\" must be an integer between 1 and 100, and \"offset\" must be an integer >= 0. limit: Too big: expected number to be <=100"
 }
 ```
 
