@@ -1,8 +1,9 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { ApiErrorResponse, CreateShortUrlResponse } from '@url-shortener/contracts'
 import { createShortUrl } from '../api/create-short-url.ts'
 import { HttpError, RequestTimeoutError } from '../../../shared/api/http-client.ts'
 import { to } from '../../../utils/to.ts'
+import { shortUrlListQueryKey } from '../../short-url-list/model/use-short-url-list.ts'
 
 export type UrlCreatorError =
   | {
@@ -74,8 +75,13 @@ const toCreatorError = (error: unknown): UrlCreatorError => {
 }
 
 export const useCreateShortUrl = () => {
+  const queryClient = useQueryClient()
+
   return useMutation<CreateShortUrlResponse, UrlCreatorError, string>({
     networkMode: 'always',
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: shortUrlListQueryKey })
+    },
     mutationFn: async (url) => {
       const [error, response] = await to(createShortUrl({ url }))
 

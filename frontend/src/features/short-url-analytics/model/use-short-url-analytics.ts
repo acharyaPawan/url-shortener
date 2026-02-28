@@ -6,5 +6,6 @@ export const useShortUrlAnalytics = (alias: string | null) => {
     queryKey: ['short-url-analytics', alias],
     queryFn: () => getShortUrlAnalytics(alias as string),
     enabled: Boolean(alias),
+    networkMode: 'always'
   })
 }
