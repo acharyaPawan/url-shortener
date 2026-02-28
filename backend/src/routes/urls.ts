@@ -28,7 +28,7 @@ const createShortUrlRateLimiter = createSlidingWindowRateLimiter({
 
 const createShortUrlBodySchema: z.ZodType<CreateShortUrlRequest> = z
   .object({
-    url: z.string().url().min(1),
+    url: z.url().min(1),
   })
   .strict()
 
