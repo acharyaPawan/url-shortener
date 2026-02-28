@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ShortUrlList } from '../../short-url-list/ui/ShortUrlList.tsx'
 import { useShortUrlList } from '../../short-url-list/model/use-short-url-list.ts'
 import { useShortUrlAnalytics } from '../../short-url-analytics/model/use-short-url-analytics.ts'
@@ -7,20 +7,21 @@ import { ShortUrlAnalyticsChart } from '../../short-url-analytics/ui/ShortUrlAna
 export function AnalyticsDashboard() {
   const [selectedAlias, setSelectedAlias] = useState<string | null>(null)
   const shortUrlListQuery = useShortUrlList()
-  const items = shortUrlListQuery.data?.items ?? []
-
-  useEffect(() => {
-    if (!selectedAlias && items.length > 0) {
-      setSelectedAlias(items[0].alias)
+  const items = useMemo(() => shortUrlListQuery.data?.items ?? [], [shortUrlListQuery.data?.items])
+  const effectiveSelectedAlias = useMemo(() => {
+    if (items.length === 0) return null
+    if (selectedAlias && items.some((item) => item.alias === selectedAlias)) {
+      return selectedAlias
     }
+    return items[0].alias
   }, [items, selectedAlias])
 
   const selectedItem = useMemo(
-    () => items.find((item) => item.alias === selectedAlias) ?? null,
-    [items, selectedAlias],
+    () => items.find((item) => item.alias === effectiveSelectedAlias) ?? null,
+    [items, effectiveSelectedAlias],
   )
 
-  const analyticsQuery = useShortUrlAnalytics(selectedAlias)
+  const analyticsQuery = useShortUrlAnalytics(effectiveSelectedAlias)
 
   return (
     <section className="w-full rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
@@ -31,7 +32,7 @@ export function AnalyticsDashboard() {
           onClick={() => {
             void analyticsQuery.refetch()
           }}
-          disabled={!selectedAlias || analyticsQuery.isFetching}
+          disabled={!effectiveSelectedAlias || analyticsQuery.isFetching}
           className="rounded-md border border-border bg-background px-3 py-2 text-sm font-medium hover:bg-secondary/40 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {analyticsQuery.isFetching ? 'Refreshing...' : 'Refresh'}
@@ -52,7 +53,7 @@ export function AnalyticsDashboard() {
           {!shortUrlListQuery.isLoading && !shortUrlListQuery.isError ? (
             <ShortUrlList
               items={items}
-              selectedAlias={selectedAlias}
+              selectedAlias={effectiveSelectedAlias}
               onSelect={setSelectedAlias}
             />
           ) : null}

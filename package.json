@@ -5,10 +5,15 @@
   "main": "index.js",
   "scripts": {
     "start-db": "bash ./scripts/start-db.sh",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "check:precommit": "pnpm --filter frontend lint && pnpm --filter frontend exec tsc -b --pretty false && pnpm --filter backend exec tsc --pretty false",
+    "prepare": "husky"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "packageManager": "pnpm@10.28.0"
+  "packageManager": "pnpm@10.28.0",
+  "devDependencies": {
+    "husky": "^9.1.7"
+  }
 }

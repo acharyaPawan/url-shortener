@@ -1,30 +1,39 @@
 import { useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { SubmitEventHandler } from 'react'
 import { useCreateShortUrl } from '../model/use-create-short-url.ts'
-import { useRateLimitCountdown } from '../model/use-rate-limit-countdown.ts'
 
 export function UrlCreator() {
   const [url, setUrl] = useState('')
-  const [cooldownSeed, setCooldownSeed] = useState<number | null>(null)
+  const [cooldownRemainingSeconds, setCooldownRemainingSeconds] = useState(0)
   const createShortUrlMutation = useCreateShortUrl()
-  const { isActive, remainingSeconds } = useRateLimitCountdown(cooldownSeed)
 
   useEffect(() => {
-    if (createShortUrlMutation.error?.type === 'rate_limit') {
-      setCooldownSeed(createShortUrlMutation.error.retryAfterSeconds)
-      return
-    }
+    if (cooldownRemainingSeconds <= 0) return
 
-    if (createShortUrlMutation.isSuccess) {
-      setCooldownSeed(null)
-    }
-  }, [createShortUrlMutation.error, createShortUrlMutation.isSuccess])
+    const timerId = window.setInterval(() => {
+      setCooldownRemainingSeconds((current) => Math.max(0, current - 1))
+    }, 1000)
 
-  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    return () => window.clearInterval(timerId)
+  }, [cooldownRemainingSeconds])
+
+  const onSubmit: SubmitEventHandler<HTMLFormElement> = (event) => {
     event.preventDefault()
-    if (isActive || !url.trim()) return
-    createShortUrlMutation.mutate(url.trim())
+    if (cooldownRemainingSeconds > 0 || !url.trim()) return
+
+    createShortUrlMutation.mutate(url.trim(), {
+      onSuccess: () => {
+        setCooldownRemainingSeconds(0)
+      },
+      onError: (error) => {
+        if (error.type === 'rate_limit') {
+          setCooldownRemainingSeconds(error.retryAfterSeconds)
+        }
+      },
+    })
   }
+
+  const isCooldownActive = cooldownRemainingSeconds > 0
 
   return (
     <div className="space-y-4">
@@ -39,22 +48,22 @@ export function UrlCreator() {
           placeholder="https://example.com/very/long/path"
           value={url}
           onChange={(event) => setUrl(event.target.value)}
-          disabled={createShortUrlMutation.isPending || isActive}
+          disabled={createShortUrlMutation.isPending || isCooldownActive}
           className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
           required
         />
         <button
           type="submit"
-          disabled={createShortUrlMutation.isPending || isActive || !url.trim()}
+          disabled={createShortUrlMutation.isPending || isCooldownActive || !url.trim()}
           className="inline-flex items-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:cursor-not-allowed disabled:opacity-60"
         >
           {createShortUrlMutation.isPending ? 'Shortening...' : 'Shorten URL'}
         </button>
       </form>
 
-      {isActive ? (
+      {isCooldownActive ? (
         <p className="rounded-md border border-yellow-300 bg-yellow-50 px-3 py-2 text-sm text-yellow-800">
-          Too many requests. Try again in {remainingSeconds}s.
+          Too many requests. Try again in {cooldownRemainingSeconds}s.
         </p>
       ) : null}
 
