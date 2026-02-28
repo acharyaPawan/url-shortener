@@ -18,11 +18,13 @@ export function ShortUrlList({
   isFetchingNextPage,
   onReachEnd,
 }: ShortUrlListProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null)
   const sentinelRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
+    const root = containerRef.current
     const sentinel = sentinelRef.current
-    if (!sentinel || !hasNextPage || isFetchingNextPage) return
+    if (!root || !sentinel || !hasNextPage || isFetchingNextPage) return
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -31,8 +33,8 @@ export function ShortUrlList({
         }
       },
       {
-        root: null,
-        rootMargin: '200px 0px',
+        root,
+        rootMargin: '120px 0px',
         threshold: 0,
       },
     )
@@ -50,7 +52,10 @@ export function ShortUrlList({
   }
 
   return (
-    <div className="min-w-0 overflow-hidden space-y-2">
+    <div
+      ref={containerRef}
+      className="h-72 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden space-y-2 pr-1 lg:h-full"
+    >
       {items.map((item) => {
         const isSelected = selectedAlias === item.alias
         return (

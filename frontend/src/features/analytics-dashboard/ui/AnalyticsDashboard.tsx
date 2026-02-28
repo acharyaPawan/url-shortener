@@ -27,7 +27,7 @@ export function AnalyticsDashboard() {
   const analyticsQuery = useShortUrlAnalytics(effectiveSelectedAlias)
 
   return (
-    <section className="w-full rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
+    <section className="flex h-full min-h-0 w-full flex-col rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-xl font-semibold tracking-tight">Analytics Dashboard</h2>
         <button
@@ -42,8 +42,8 @@ export function AnalyticsDashboard() {
         </button>
       </div>
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)]">
-        <div className="order-2 min-w-0 lg:order-1">
+      <div className="mt-5 grid min-h-0 flex-1 gap-5 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)]">
+        <div className="order-2 min-h-0 min-w-0 lg:order-1">
           <h3 className="mb-2 text-sm font-semibold">Shortened URLs</h3>
           {shortUrlListQuery.isLoading ? (
             <p className="text-sm text-muted-foreground">Loading URLs...</p>
@@ -70,7 +70,7 @@ export function AnalyticsDashboard() {
           ) : null}
         </div>
 
-        <div className="order-1 min-w-0 overflow-hidden lg:order-2">
+        <div className="order-1 min-h-0 min-w-0 overflow-hidden lg:order-2">
           <h3 className="mb-2 text-sm font-semibold">7-Day Click Trend</h3>
           {selectedItem ? (
             <p className="mb-3 truncate text-sm text-muted-foreground">{selectedItem.shortUrl}</p>
