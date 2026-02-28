@@ -1,0 +1,10 @@
+#!/usr/bin/env sh
+set -eu
+
+pnpm run db:init-sql:sync
+
+if [ -n "$(git status --porcelain -- infra/docker/postgres/init.sql backend/drizzle)" ]; then
+  echo "Drizzle SQL artifacts changed during pre-push."
+  echo "Commit updated backend/drizzle and infra/docker/postgres/init.sql, then push again."
+  exit 1
+fi

@@ -1,18 +1,23 @@
-CREATE TABLE IF NOT EXISTS short_urls (
-  id SERIAL PRIMARY KEY,
-  alias VARCHAR(6) NOT NULL UNIQUE,
-  original_url TEXT NOT NULL,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+-- Auto-generated from backend/drizzle migrations.
+-- Run: pnpm run db:init-sql:sync
+
+-- Source: backend/drizzle/0000_nice_sugar_man.sql
+CREATE TABLE "short_urls" (
+	"id" serial PRIMARY KEY NOT NULL,
+	"alias" varchar(6) NOT NULL,
+	"original_url" text NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "short_urls_alias_unique" UNIQUE("alias")
 );
 
-CREATE INDEX IF NOT EXISTS short_urls_alias_idx ON short_urls (alias);
-CREATE INDEX IF NOT EXISTS short_urls_created_at_idx ON short_urls (created_at);
-
-CREATE TABLE IF NOT EXISTS url_clicks (
-  id SERIAL PRIMARY KEY,
-  short_url_id INTEGER NOT NULL REFERENCES short_urls(id) ON DELETE CASCADE,
-  clicked_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+CREATE TABLE "url_clicks" (
+	"id" serial PRIMARY KEY NOT NULL,
+	"short_url_id" integer NOT NULL,
+	"clicked_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 
-CREATE INDEX IF NOT EXISTS url_clicks_short_url_id_idx ON url_clicks (short_url_id);
-CREATE INDEX IF NOT EXISTS url_clicks_clicked_at_idx ON url_clicks (clicked_at);
+ALTER TABLE "url_clicks" ADD CONSTRAINT "url_clicks_short_url_id_short_urls_id_fk" FOREIGN KEY ("short_url_id") REFERENCES "public"."short_urls"("id") ON DELETE cascade ON UPDATE no action;
+CREATE INDEX "short_urls_alias_idx" ON "short_urls" USING btree ("alias");
+CREATE INDEX "short_urls_created_at_idx" ON "short_urls" USING btree ("created_at");
+CREATE INDEX "url_clicks_short_url_id_idx" ON "url_clicks" USING btree ("short_url_id");
+CREATE INDEX "url_clicks_clicked_at_idx" ON "url_clicks" USING btree ("clicked_at");

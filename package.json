@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "start-db": "bash ./scripts/start-db.sh",
+    "db:init-sql:sync": "bash ./scripts/sync-init-sql.sh",
     "test": "echo \"Error: no test specified\" && exit 1",
     "check:precommit": "pnpm --filter frontend lint && pnpm --filter frontend exec tsc -b --pretty false && pnpm --filter backend exec tsc --pretty false",
     "test:backend": "pnpm --filter backend exec node --import tsx --test tests/**/*.test.ts",

@@ -33,3 +33,9 @@ Then run with:
 ```bash
 docker compose --env-file infra/.env -f infra/docker-compose.yml up --build
 ```
+
+## Keep init SQL synced with Drizzle
+Before pushing infra changes, regenerate the SQL snapshot used by Postgres init:
+```bash
+pnpm run db:init-sql:sync
+```
