@@ -1,8 +1,8 @@
 import { serve } from '@hono/node-server'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
-import { healthRoutes } from './routes/health.js'
-import { urlRoutes } from './routes/urls.js'
+import { healthRoutes } from './routes/health/index.js'
+import { urlRoutes } from './routes/urls/index.js'
 import { logger } from 'hono/logger'
 
 const corsOrigins = (process.env.CORS_ORIGIN ?? 'http://localhost:5173')

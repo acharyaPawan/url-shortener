@@ -1,134 +1,67 @@
-import { Hono } from 'hono'
-import { validator } from 'hono/validator'
-import { z } from 'zod'
 import type {
-  CreateShortUrlRequest,
   CreateShortUrlResponse,
-  ListShortUrlsQuery,
   ListShortUrlsResponse,
   UrlAnalyticsResponse,
 } from '@url-shortener/contracts'
-import { jsonError } from '../lib/http-errors.js'
-import { createSlidingWindowRateLimiter } from '../lib/sliding-window-rate-limiter.js'
+import { jsonError } from '../../lib/http-errors.js'
 import {
+  createShortUrlWithRetry,
   countShortUrls,
   findShortUrlByAlias,
-  listUrlClickTimestampsInRange,
-  listShortUrlsWithClicks,
+  findShortUrlByOriginalUrl,
   insertUrlClick,
-} from '../repositories/short-url.repository.js'
-import { to } from '../utils/to.js'
-import { shortenUrl } from '../services/urls.service.js'
+  listShortUrlsWithClicks,
+  listUrlClickTimestampsInRange,
+} from '../../repositories/short-url.repository.js'
+import { addUtcDays, ANALYTICS_DAYS, formatUtcDate, startOfUtcDay } from '../../utils/analytics-helper.js'
+import { to } from '../../utils/to.js'
 
-export const urlRoutes = new Hono()
-const createShortUrlRateLimiter = createSlidingWindowRateLimiter({
-  windowMs: 60_000,
-  max: 5,
-})
+export const createShortUrlHandler = async (c: any) => {
+  const { url } = c.req.valid('json')
+  const [existingErr, existing] = await to(findShortUrlByOriginalUrl(url))
 
-const createShortUrlBodySchema: z.ZodType<CreateShortUrlRequest> = z
-  .object({
-    url: z.url().min(1),
-  })
-  .strict()
-
-const createShortUrlBodyValidator = validator('json', (value, c) => {
-  const bodyResult = createShortUrlBodySchema.safeParse(value)
-
-  if (!bodyResult.success) {
+  if (existingErr) {
+    console.error('Failed to check existing shortened URL', existingErr)
     return c.json(
-      jsonError('INVALID_URL', 'A valid URL is required.'),
-      400,
+      jsonError('INTERNAL_SERVER_ERROR', 'Failed to shorten URL.'),
+      500,
     )
   }
 
-  return bodyResult.data
-})
-
-const listShortUrlsQuerySchema: z.ZodType<ListShortUrlsQuery> = z
-  .object({
-    limit: z.coerce.number().int().min(1).max(100).optional(),
-    offset: z.coerce.number().int().min(0).optional(),
-  })
-  .strict()
-
-const listShortUrlsQueryValidator = validator('query', (value, c) => {
-  const parsed = listShortUrlsQuerySchema.safeParse(value)
-
-  if (!parsed.success) {
-    return c.json(
-      jsonError('INVALID_PAGINATION', 'Query params limit/offset are invalid.'),
-      400,
-    )
-  }
-
-  return {
-    limit: parsed.data.limit ?? 50,
-    offset: parsed.data.offset ?? 0,
-  }
-})
-
-const aliasParamSchema = z
-  .object({
-    alias: z.string().regex(/^[A-Za-z0-9]{6}$/),
-  })
-  .strict()
-
-const aliasParamValidator = validator('param', (value, c) => {
-  const parsed = aliasParamSchema.safeParse(value)
-
-  if (!parsed.success) {
-    return c.json(
-      jsonError('ALIAS_NOT_FOUND', 'Short URL alias does not exist.'),
-      404,
-    )
-  }
-
-  return parsed.data
-})
-
-const ANALYTICS_DAYS = 7
-
-const startOfUtcDay = (date: Date): Date =>
-  new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()))
-
-const addUtcDays = (date: Date, days: number): Date => {
-  const next = new Date(date)
-  next.setUTCDate(next.getUTCDate() + days)
-  return next
-}
-
-const formatUtcDate = (date: Date): string => date.toISOString().slice(0, 10)
-
-urlRoutes.post(
-  '/shorten',
-  createShortUrlRateLimiter,
-  createShortUrlBodyValidator,
-  async (c) => {
-    const { url } = c.req.valid('json')
-    const [shortenErr, row] = await to(shortenUrl(url))
-
-    if (shortenErr || !row) {
-      console.error('Failed to shorten URL', shortenErr)
-      return c.json(
-        jsonError('INTERNAL_SERVER_ERROR', 'Failed to shorten URL.'),
-        500,
-      )
-    }
-
+  if (existing) {
     const response: CreateShortUrlResponse = {
-      id: String(row.id),
-      alias: row.alias,
-      originalUrl: row.originalUrl,
-      shortUrl: `${new URL(c.req.url).origin}/urls/${row.alias}`,
-      createdAt: row.createdAt.toISOString(),
+      id: String(existing.id),
+      alias: existing.alias,
+      originalUrl: existing.originalUrl,
+      shortUrl: `${new URL(c.req.url).origin}/urls/${existing.alias}`,
+      createdAt: existing.createdAt.toISOString(),
     }
 
     return c.json(response, 201)
-  },
-)
+  }
 
-urlRoutes.get('/', listShortUrlsQueryValidator, async (c) => {
+  const [shortenErr, row] = await to(createShortUrlWithRetry(url))
+
+  if (shortenErr || !row) {
+    console.error('Failed to shorten URL', shortenErr)
+    return c.json(
+      jsonError('INTERNAL_SERVER_ERROR', 'Failed to shorten URL.'),
+      500,
+    )
+  }
+
+  const response: CreateShortUrlResponse = {
+    id: String(row.id),
+    alias: row.alias,
+    originalUrl: row.originalUrl,
+    shortUrl: `${new URL(c.req.url).origin}/urls/${row.alias}`,
+    createdAt: row.createdAt.toISOString(),
+  }
+
+  return c.json(response, 201)
+}
+
+export const listShortUrlsHandler = async (c: any) => {
   const { limit, offset } = c.req.valid('query')
   const [listErr, rows] = await to(listShortUrlsWithClicks({ limit, offset }))
 
@@ -166,9 +99,9 @@ urlRoutes.get('/', listShortUrlsQueryValidator, async (c) => {
   }
 
   return c.json(response)
-})
+}
 
-urlRoutes.get('/:alias', aliasParamValidator, async (c) => {
+export const redirectShortUrlHandler = async (c: any) => {
   const { alias } = c.req.valid('param')
   const [fetchErr, row] = await to(findShortUrlByAlias(alias))
 
@@ -197,9 +130,9 @@ urlRoutes.get('/:alias', aliasParamValidator, async (c) => {
   }
 
   return c.redirect(row.originalUrl, 302)
-})
+}
 
-urlRoutes.get('/:alias/analytics', aliasParamValidator, async (c) => {
+export const getShortUrlAnalyticsHandler = async (c: any) => {
   const { alias } = c.req.valid('param')
   const [fetchErr, shortUrl] = await to(findShortUrlByAlias(alias))
 
@@ -268,4 +201,4 @@ urlRoutes.get('/:alias/analytics', aliasParamValidator, async (c) => {
   }
 
   return c.json(response)
-})
+}
