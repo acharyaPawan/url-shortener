@@ -23,6 +23,8 @@ export function AnalyticsDashboard() {
     () => items.find((item) => item.alias === effectiveSelectedAlias) ?? null,
     [items, effectiveSelectedAlias],
   )
+  const showEmptyState =
+    !shortUrlListQuery.isLoading && !shortUrlListQuery.isError && items.length === 0
 
   const analyticsQuery = useShortUrlAnalytics(effectiveSelectedAlias)
 
@@ -42,7 +44,18 @@ export function AnalyticsDashboard() {
         </button>
       </div>
 
-      <div className="mt-5 grid min-h-0 flex-1 gap-5 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)]">
+      {showEmptyState ? (
+        <div className="mt-5 flex flex-1 min-h-0 items-center">
+          <div className="w-full rounded-xl border border-dashed border-border/90 bg-background/70 p-6 sm:p-8">
+            <p className="text-lg font-semibold tracking-tight">No analytics yet</p>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
+              Create your first short URL from the creator above. It will appear here automatically, and this
+              dashboard will start showing 7-day click trends as visits come in.
+            </p>
+          </div>
+        </div>
+      ) : (
+        <div className="mt-5 grid min-h-0 flex-1 gap-5 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)]">
         <div className="order-2 min-h-0 min-w-0 lg:order-1">
           <h3 className="mb-2 text-sm font-semibold">Shortened URLs</h3>
           {shortUrlListQuery.isLoading ? (
@@ -94,6 +107,7 @@ export function AnalyticsDashboard() {
           {analyticsQuery.data ? <ShortUrlAnalyticsChart analytics={analyticsQuery.data} /> : null}
         </div>
       </div>
+      )}
     </section>
   )
 }
