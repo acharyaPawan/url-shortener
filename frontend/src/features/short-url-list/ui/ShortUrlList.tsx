@@ -1,12 +1,46 @@
+import { useEffect, useRef } from 'react'
 import type { ListShortUrlsItem } from '@url-shortener/contracts'
 
 type ShortUrlListProps = {
   items: ListShortUrlsItem[]
   selectedAlias: string | null
   onSelect: (alias: string) => void
+  hasNextPage: boolean
+  isFetchingNextPage: boolean
+  onReachEnd: () => void
 }
 
-export function ShortUrlList({ items, selectedAlias, onSelect }: ShortUrlListProps) {
+export function ShortUrlList({
+  items,
+  selectedAlias,
+  onSelect,
+  hasNextPage,
+  isFetchingNextPage,
+  onReachEnd,
+}: ShortUrlListProps) {
+  const sentinelRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    const sentinel = sentinelRef.current
+    if (!sentinel || !hasNextPage || isFetchingNextPage) return
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          onReachEnd()
+        }
+      },
+      {
+        root: null,
+        rootMargin: '200px 0px',
+        threshold: 0,
+      },
+    )
+
+    observer.observe(sentinel)
+    return () => observer.disconnect()
+  }, [hasNextPage, isFetchingNextPage, onReachEnd])
+
   if (items.length === 0) {
     return (
       <p className="rounded-md border border-border bg-secondary/40 px-3 py-3 text-sm text-muted-foreground">
@@ -36,6 +70,11 @@ export function ShortUrlList({ items, selectedAlias, onSelect }: ShortUrlListPro
           </button>
         )
       })}
+
+      {hasNextPage ? <div ref={sentinelRef} className="h-4 w-full" /> : null}
+      {isFetchingNextPage ? (
+        <p className="px-1 text-xs text-muted-foreground">Loading more...</p>
+      ) : null}
     </div>
   )
 }

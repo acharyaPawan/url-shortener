@@ -7,7 +7,10 @@ import { ShortUrlAnalyticsChart } from '../../short-url-analytics/ui/ShortUrlAna
 export function AnalyticsDashboard() {
   const [selectedAlias, setSelectedAlias] = useState<string | null>(null)
   const shortUrlListQuery = useShortUrlList()
-  const items = useMemo(() => shortUrlListQuery.data?.items ?? [], [shortUrlListQuery.data?.items])
+  const items = useMemo(
+    () => shortUrlListQuery.data?.pages.flatMap((page) => page.items) ?? [],
+    [shortUrlListQuery.data?.pages],
+  )
   const effectiveSelectedAlias = useMemo(() => {
     if (items.length === 0) return null
     if (selectedAlias && items.some((item) => item.alias === selectedAlias)) {
@@ -55,6 +58,14 @@ export function AnalyticsDashboard() {
               items={items}
               selectedAlias={effectiveSelectedAlias}
               onSelect={setSelectedAlias}
+              hasNextPage={Boolean(shortUrlListQuery.hasNextPage)}
+              isFetchingNextPage={shortUrlListQuery.isFetchingNextPage}
+              onReachEnd={() => {
+                if (!shortUrlListQuery.hasNextPage || shortUrlListQuery.isFetchingNextPage) {
+                  return
+                }
+                void shortUrlListQuery.fetchNextPage()
+              }}
             />
           ) : null}
         </div>
