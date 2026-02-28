@@ -27,6 +27,8 @@ export function AnalyticsDashboard() {
     !shortUrlListQuery.isLoading && !shortUrlListQuery.isError && items.length === 0
 
   const analyticsQuery = useShortUrlAnalytics(effectiveSelectedAlias)
+  const isRefreshing =
+    shortUrlListQuery.isRefetching || analyticsQuery.isRefetching
 
   return (
     <section className="flex h-full min-h-0 w-full flex-col rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
@@ -35,12 +37,15 @@ export function AnalyticsDashboard() {
         <button
           type="button"
           onClick={() => {
-            void analyticsQuery.refetch()
+            void shortUrlListQuery.refetch()
+            if (effectiveSelectedAlias) {
+              void analyticsQuery.refetch()
+            }
           }}
-          disabled={!effectiveSelectedAlias || analyticsQuery.isFetching}
+          disabled={isRefreshing}
           className="rounded-md border border-border bg-background px-3 py-2 text-sm font-medium hover:bg-secondary/40 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {analyticsQuery.isFetching ? 'Refreshing...' : 'Refresh'}
+          {isRefreshing ? 'Refreshing...' : 'Refresh'}
         </button>
       </div>
 
@@ -56,57 +61,57 @@ export function AnalyticsDashboard() {
         </div>
       ) : (
         <div className="mt-5 grid min-h-0 flex-1 gap-5 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)]">
-        <div className="order-2 min-h-0 min-w-0 lg:order-1">
-          <h3 className="mb-2 text-sm font-semibold">Shortened URLs</h3>
-          {shortUrlListQuery.isLoading ? (
-            <p className="text-sm text-muted-foreground">Loading URLs...</p>
-          ) : null}
-          {shortUrlListQuery.isError ? (
-            <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-500/40 dark:bg-red-500/15 dark:text-red-200">
-              Failed to load shortened URLs.
-            </p>
-          ) : null}
-          {!shortUrlListQuery.isLoading && !shortUrlListQuery.isError ? (
-            <ShortUrlList
-              items={items}
-              selectedAlias={effectiveSelectedAlias}
-              onSelect={setSelectedAlias}
-              hasNextPage={Boolean(shortUrlListQuery.hasNextPage)}
-              isFetchingNextPage={shortUrlListQuery.isFetchingNextPage}
-              onReachEnd={() => {
-                if (!shortUrlListQuery.hasNextPage || shortUrlListQuery.isFetchingNextPage) {
-                  return
-                }
-                void shortUrlListQuery.fetchNextPage()
-              }}
-            />
-          ) : null}
-        </div>
+          <div className="order-2 min-h-0 min-w-0 lg:order-1">
+            <h3 className="mb-2 text-sm font-semibold">Shortened URLs</h3>
+            {shortUrlListQuery.isLoading ? (
+              <p className="text-sm text-muted-foreground">Loading URLs...</p>
+            ) : null}
+            {shortUrlListQuery.isError ? (
+              <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-500/40 dark:bg-red-500/15 dark:text-red-200">
+                Failed to load shortened URLs.
+              </p>
+            ) : null}
+            {!shortUrlListQuery.isLoading && !shortUrlListQuery.isError ? (
+              <ShortUrlList
+                items={items}
+                selectedAlias={effectiveSelectedAlias}
+                onSelect={setSelectedAlias}
+                hasNextPage={Boolean(shortUrlListQuery.hasNextPage)}
+                isFetchingNextPage={shortUrlListQuery.isFetchingNextPage}
+                onReachEnd={() => {
+                  if (!shortUrlListQuery.hasNextPage || shortUrlListQuery.isFetchingNextPage) {
+                    return
+                  }
+                  void shortUrlListQuery.fetchNextPage()
+                }}
+              />
+            ) : null}
+          </div>
 
-        <div className="order-1 min-h-0 min-w-0 overflow-hidden lg:order-2">
-          <h3 className="mb-2 text-sm font-semibold">7-Day Click Trend</h3>
-          {selectedItem ? (
-            <a
-              href={selectedItem.shortUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="mb-3 block truncate text-sm text-primary underline-offset-2 hover:underline"
-            >
-              {selectedItem.shortUrl}
-            </a>
-          ) : (
-            <p className="mb-3 text-sm text-muted-foreground">Select a shortened URL.</p>
-          )}
+          <div className="order-1 min-h-0 min-w-0 overflow-hidden lg:order-2">
+            <h3 className="mb-2 text-sm font-semibold">7-Day Click Trend</h3>
+            {selectedItem ? (
+              <a
+                href={selectedItem.shortUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="mb-3 block truncate text-sm text-primary underline-offset-2 hover:underline"
+              >
+                {selectedItem.shortUrl}
+              </a>
+            ) : (
+              <p className="mb-3 text-sm text-muted-foreground">Select a shortened URL.</p>
+            )}
 
-          {analyticsQuery.isLoading ? <p className="text-sm text-muted-foreground">Loading chart...</p> : null}
-          {analyticsQuery.isError ? (
-            <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-500/40 dark:bg-red-500/15 dark:text-red-200">
-              Failed to load analytics.
-            </p>
-          ) : null}
-          {analyticsQuery.data ? <ShortUrlAnalyticsChart analytics={analyticsQuery.data} /> : null}
+            {analyticsQuery.isLoading ? <p className="text-sm text-muted-foreground">Loading chart...</p> : null}
+            {analyticsQuery.isError ? (
+              <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-500/40 dark:bg-red-500/15 dark:text-red-200">
+                Failed to load analytics.
+              </p>
+            ) : null}
+            {analyticsQuery.data ? <ShortUrlAnalyticsChart analytics={analyticsQuery.data} /> : null}
+          </div>
         </div>
-      </div>
       )}
     </section>
   )
