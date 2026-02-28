@@ -78,7 +78,13 @@ export function ShortUrlList({
 
       {hasNextPage ? <div ref={sentinelRef} className="h-4 w-full" /> : null}
       {isFetchingNextPage ? (
-        <p className="px-1 text-xs text-muted-foreground">Loading more...</p>
+        <div className="flex items-center gap-2 px-1 py-2 text-xs text-muted-foreground">
+          <span className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-border border-t-primary" />
+          <span>Loading more URLs...</span>
+        </div>
+      ) : null}
+      {!hasNextPage && items.length > 0 ? (
+        <p className="px-1 py-2 text-xs text-muted-foreground">You’ve reached the end.</p>
       ) : null}
     </div>
   )
